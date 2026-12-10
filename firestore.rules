@@ -1,0 +1,445 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function ownsField(fieldId) {
+      return exists(/databases/$(database)/documents/fields/$(fieldId)) &&
+        get(/databases/$(database)/documents/fields/$(fieldId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidFarmerProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'farmName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'farmName',
+          'role',
+          'avatarUrl',
+          'defaultLatitude',
+          'defaultLongitude',
+          'defaultLocationLabel',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 120 &&
+        (!('role' in data) || (data.role is string && data.role.size() <= 60)) &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+        (!('defaultLatitude' in data) || (data.defaultLatitude is number && data.defaultLatitude >= -90 && data.defaultLatitude <= 90)) &&
+        (!('defaultLongitude' in data) || (data.defaultLongitude is number && data.defaultLongitude >= -180 && data.defaultLongitude <= 180)) &&
+        (!('defaultLocationLabel' in data) || (data.defaultLocationLabel is string && data.defaultLocationLabel.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFarmField(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'name',
+        'crop',
+        'acres',
+        'soilType',
+        'latitude',
+        'longitude',
+        'locationLabel',
+        'soilTemp',
+        'soilMoisture',
+        'phLevel',
+        'microbialActivity',
+        'humidity',
+        'batteryLevel',
+        'signalStrength',
+        'soilHealthScore',
+        'npkN',
+        'npkP',
+        'npkK',
+        'pumpOn',
+        'autoIrrigation',
+        'moistureThreshold',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'name',
+        'crop',
+        'acres',
+        'soilType',
+        'latitude',
+        'longitude',
+        'locationLabel',
+        'soilTemp',
+        'soilMoisture',
+        'phLevel',
+        'microbialActivity',
+        'humidity',
+        'batteryLevel',
+        'signalStrength',
+        'soilHealthScore',
+        'npkN',
+        'npkP',
+        'npkK',
+        'pumpOn',
+        'autoIrrigation',
+        'moistureThreshold',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.crop is string && data.crop.size() >= 1 && data.crop.size() <= 60 &&
+      data.acres is number && data.acres > 0 && data.acres <= 100000 &&
+      data.soilType in ['Sandy', 'Loamy', 'Black', 'Red', 'Clayey'] &&
+      data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+      data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+      data.locationLabel is string && data.locationLabel.size() <= 120 &&
+      data.soilTemp is number && data.soilTemp >= -20 && data.soilTemp <= 70 &&
+      data.soilMoisture is number && data.soilMoisture >= 0 && data.soilMoisture <= 100 &&
+      data.phLevel is number && data.phLevel >= 0 && data.phLevel <= 14 &&
+      data.microbialActivity is number && data.microbialActivity >= 0 && data.microbialActivity <= 500 &&
+      data.humidity is number && data.humidity >= 0 && data.humidity <= 100 &&
+      data.batteryLevel is number && data.batteryLevel >= 0 && data.batteryLevel <= 100 &&
+      data.signalStrength is number && data.signalStrength >= 0 && data.signalStrength <= 100 &&
+      data.soilHealthScore is number && data.soilHealthScore >= 0 && data.soilHealthScore <= 100 &&
+      data.npkN is number && data.npkN >= 0 && data.npkN <= 1000 &&
+      data.npkP is number && data.npkP >= 0 && data.npkP <= 1000 &&
+      data.npkK is number && data.npkK >= 0 && data.npkK <= 1000 &&
+      data.pumpOn is bool &&
+      data.autoIrrigation is bool &&
+      data.moistureThreshold is number && data.moistureThreshold >= 5 && data.moistureThreshold <= 90 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSensorReading(data, fieldId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'fieldId',
+        'moisture',
+        'ph',
+        'temperature',
+        'humidity',
+        'microbialActivity',
+        'npkN',
+        'npkP',
+        'npkK',
+        'batteryLevel',
+        'signalStrength',
+        'source',
+        'recordedAtMs',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'fieldId',
+        'moisture',
+        'ph',
+        'temperature',
+        'humidity',
+        'microbialActivity',
+        'npkN',
+        'npkP',
+        'npkK',
+        'batteryLevel',
+        'signalStrength',
+        'source',
+        'recordedAtMs',
+        'createdAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.fieldId) &&
+      data.fieldId == fieldId &&
+      data.moisture is number && data.moisture >= 0 && data.moisture <= 100 &&
+      data.ph is number && data.ph >= 0 && data.ph <= 14 &&
+      data.temperature is number && data.temperature >= -20 && data.temperature <= 70 &&
+      data.humidity is number && data.humidity >= 0 && data.humidity <= 100 &&
+      data.microbialActivity is number && data.microbialActivity >= 0 && data.microbialActivity <= 500 &&
+      data.npkN is number && data.npkN >= 0 && data.npkN <= 1000 &&
+      data.npkP is number && data.npkP >= 0 && data.npkP <= 1000 &&
+      data.npkK is number && data.npkK >= 0 && data.npkK <= 1000 &&
+      data.batteryLevel is number && data.batteryLevel >= 0 && data.batteryLevel <= 100 &&
+      data.signalStrength is number && data.signalStrength >= 0 && data.signalStrength <= 100 &&
+      data.source in ['iot-probe', 'manual', 'csv-upload'] &&
+      data.recordedAtMs is number && data.recordedAtMs > 0 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidPumpActivityLog(data) {
+      return data.keys().hasAll(['ownerId', 'fieldId', 'fieldName', 'message', 'category', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'fieldId', 'fieldName', 'message', 'category', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.fieldId) &&
+        data.fieldName is string && data.fieldName.size() >= 1 && data.fieldName.size() <= 80 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+        data.category in ['pump', 'sensor', 'alert'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['ownerId', 'fieldId', 'role', 'content', 'usedGoogleSearch', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'fieldId', 'role', 'content', 'usedGoogleSearch', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.fieldId) &&
+        data.role in ['user', 'assistant'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+        data.usedGoogleSearch is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAnalyzedDocument(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fieldId', 'fileName', 'mimeType', 'summary', 'riskLevel', 'keyFindings', 'recommendedActions', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'fieldId', 'fileName', 'mimeType', 'summary', 'riskLevel', 'keyFindings', 'recommendedActions', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.fieldId) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 140 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 2000 &&
+        data.riskLevel in ['Low', 'Moderate', 'High'] &&
+        data.keyFindings is list && data.keyFindings.size() <= 10 &&
+        data.recommendedActions is list && data.recommendedActions.size() <= 10 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDecisionEvaluation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fieldId', 'subject', 'priorityRoute', 'severityScore', 'interventionProb', 'confidence', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'fieldId', 'subject', 'priorityRoute', 'severityScore', 'interventionProb', 'confidence', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.fieldId) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160 &&
+        data.priorityRoute is string && data.priorityRoute.size() >= 1 && data.priorityRoute.size() <= 60 &&
+        data.severityScore is number && data.severityScore >= 0 && data.severityScore <= 4 &&
+        data.interventionProb is number && data.interventionProb >= 0 && data.interventionProb <= 1 &&
+        data.confidence is number && data.confidence >= 0 && data.confidence <= 1 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection 1: Private Farmer Profiles (PII Isolated) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidFarmerProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidFarmerProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'farmName',
+          'role',
+          'avatarUrl',
+          'defaultLatitude',
+          'defaultLongitude',
+          'defaultLocationLabel',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // --- Collection 2: Farm Fields ---
+    match /fields/{fieldId} {
+      allow get: if isValidId(fieldId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(fieldId) &&
+        isVerifiedUser() &&
+        isValidFarmField(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(fieldId) &&
+        isVerifiedUser() &&
+        isValidFarmField(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Update field metadata & coordinates
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'crop',
+            'acres',
+            'soilType',
+            'latitude',
+            'longitude',
+            'locationLabel',
+            'moistureThreshold',
+            'updatedAt'
+          ]) ||
+          // Action 2: Toggle pump or auto-irrigation state
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'pumpOn',
+            'autoIrrigation',
+            'moistureThreshold',
+            'soilMoisture',
+            'updatedAt'
+          ]) ||
+          // Action 3: Ingest live sensor snapshot update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'soilTemp',
+            'soilMoisture',
+            'phLevel',
+            'microbialActivity',
+            'humidity',
+            'batteryLevel',
+            'signalStrength',
+            'soilHealthScore',
+            'npkN',
+            'npkP',
+            'npkK',
+            'pumpOn',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(fieldId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      // --- Subcollection: Historical Sensor Readings (Master Gate on parent field) ---
+      match /readings/{readingId} {
+        allow get: if isValidId(fieldId) &&
+          isValidId(readingId) &&
+          isVerifiedUser() &&
+          existing().ownerId == request.auth.uid &&
+          ownsField(fieldId);
+        allow list: if isVerifiedUser() &&
+          resource.data.ownerId == request.auth.uid &&
+          ownsField(fieldId);
+        allow create: if isValidId(fieldId) &&
+          isValidId(readingId) &&
+          isVerifiedUser() &&
+          isValidSensorReading(incoming(), fieldId) &&
+          incoming().createdAt == request.time &&
+          ownsField(fieldId);
+        allow update: if isValidId(fieldId) &&
+          isValidId(readingId) &&
+          isVerifiedUser() &&
+          isValidSensorReading(incoming(), fieldId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().fieldId == existing().fieldId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'moisture',
+            'ph',
+            'temperature',
+            'humidity',
+            'microbialActivity',
+            'npkN',
+            'npkP',
+            'npkK',
+            'batteryLevel',
+            'signalStrength',
+            'source',
+            'recordedAtMs'
+          ]) &&
+          ownsField(fieldId);
+        allow delete: if isValidId(fieldId) &&
+          isValidId(readingId) &&
+          isVerifiedUser() &&
+          existing().ownerId == request.auth.uid &&
+          ownsField(fieldId);
+      }
+    }
+
+    // --- Collection 3: Pump & Sensor Activity Logs ---
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(logId) &&
+        isVerifiedUser() &&
+        isValidPumpActivityLog(incoming()) &&
+        incoming().createdAt == request.time &&
+        ownsField(incoming().fieldId);
+      allow update: if false;
+      allow delete: if isValidId(logId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection 4: Agronomy AI Chat History ---
+    match /chatMessages/{messageId} {
+      allow get: if isValidId(messageId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(messageId) &&
+        isVerifiedUser() &&
+        isValidChatMessage(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection 5: Analyzed Farm Documents ---
+    match /analyzedDocs/{docId} {
+      allow get: if isValidId(docId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(docId) &&
+        isVerifiedUser() &&
+        isValidAnalyzedDocument(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(docId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection 6: Calibrated Decision Triage Evaluations ---
+    match /decisionLogs/{decisionId} {
+      allow get: if isValidId(decisionId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(decisionId) &&
+        isVerifiedUser() &&
+        isValidDecisionEvaluation(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(decisionId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+  }
+}

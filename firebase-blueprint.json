@@ -1,0 +1,440 @@
+{
+  "entities": {
+    "FarmerProfile": {
+      "title": "Farmer Profile",
+      "description": "Authenticated farmer account profile and farm location preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "farmName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "defaultLatitude": {
+          "type": "number"
+        },
+        "defaultLongitude": {
+          "type": "number"
+        },
+        "defaultLocationLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "farmName", "createdAt", "updatedAt"]
+    },
+    "FarmField": {
+      "title": "Farm Field",
+      "description": "A monitored agricultural parcel with GPS coordinates, live soil readings, and irrigation automation state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "crop": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "acres": {
+          "type": "number"
+        },
+        "soilType": {
+          "type": "string",
+          "enum": ["Sandy", "Loamy", "Black", "Red", "Clayey"]
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "locationLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "soilTemp": {
+          "type": "number"
+        },
+        "soilMoisture": {
+          "type": "number"
+        },
+        "phLevel": {
+          "type": "number"
+        },
+        "microbialActivity": {
+          "type": "number"
+        },
+        "humidity": {
+          "type": "number"
+        },
+        "batteryLevel": {
+          "type": "number"
+        },
+        "signalStrength": {
+          "type": "number"
+        },
+        "soilHealthScore": {
+          "type": "number"
+        },
+        "npkN": {
+          "type": "number"
+        },
+        "npkP": {
+          "type": "number"
+        },
+        "npkK": {
+          "type": "number"
+        },
+        "pumpOn": {
+          "type": "boolean"
+        },
+        "autoIrrigation": {
+          "type": "boolean"
+        },
+        "moistureThreshold": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "crop",
+        "acres",
+        "soilType",
+        "latitude",
+        "longitude",
+        "locationLabel",
+        "soilTemp",
+        "soilMoisture",
+        "phLevel",
+        "microbialActivity",
+        "humidity",
+        "batteryLevel",
+        "signalStrength",
+        "soilHealthScore",
+        "npkN",
+        "npkP",
+        "npkK",
+        "pumpOn",
+        "autoIrrigation",
+        "moistureThreshold",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SensorReading": {
+      "title": "Sensor Reading",
+      "description": "Time-stamped IoT soil and environmental telemetry reading for 24h, 7d, and 30d historical trends.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "moisture": {
+          "type": "number"
+        },
+        "ph": {
+          "type": "number"
+        },
+        "temperature": {
+          "type": "number"
+        },
+        "humidity": {
+          "type": "number"
+        },
+        "microbialActivity": {
+          "type": "number"
+        },
+        "npkN": {
+          "type": "number"
+        },
+        "npkP": {
+          "type": "number"
+        },
+        "npkK": {
+          "type": "number"
+        },
+        "batteryLevel": {
+          "type": "number"
+        },
+        "signalStrength": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["iot-probe", "manual", "csv-upload"]
+        },
+        "recordedAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fieldId",
+        "moisture",
+        "ph",
+        "temperature",
+        "humidity",
+        "microbialActivity",
+        "npkN",
+        "npkP",
+        "npkK",
+        "batteryLevel",
+        "signalStrength",
+        "source",
+        "recordedAtMs",
+        "createdAt"
+      ]
+    },
+    "PumpActivityLog": {
+      "title": "Pump Activity Log",
+      "description": "Audit log of manual irrigation toggles, auto-irrigation triggers, and sensor events.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "enum": ["pump", "sensor", "alert"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "fieldId", "fieldName", "message", "category", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "Agronomy Chat Message",
+      "description": "Multi-turn Gemini chatbot messages grounded in live field telemetry and optional Google Search.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "usedGoogleSearch": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "fieldId", "role", "content", "usedGoogleSearch", "createdAt"]
+    },
+    "AnalyzedDocument": {
+      "title": "Analyzed Farm Document",
+      "description": "Compact structured summary extracted from uploaded soil reports, crop photos, or CSV/PDF files.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["Low", "Moderate", "High"]
+        },
+        "keyFindings": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "maxLength": 300 }
+        },
+        "recommendedActions": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "maxLength": 300 }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "fieldId", "fileName", "mimeType", "summary", "riskLevel", "keyFindings", "recommendedActions", "createdAt"]
+    },
+    "DecisionEvaluation": {
+      "title": "Decision Triage Evaluation",
+      "description": "Calibrated Decisions API (gemini-decision-1) scoring and routing record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fieldId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "priorityRoute": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "severityScore": {
+          "type": "number"
+        },
+        "interventionProb": {
+          "type": "number"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "fieldId", "subject", "priorityRoute", "severityScore", "interventionProb", "confidence", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Private farmer profile and default farm coordinates isolated to the authenticated owner."
+    },
+    "/fields/{fieldId}": {
+      "schema": { "$ref": "#/entities/FarmField" },
+      "description": "Owner-scoped farm field definitions, live sensor snapshots, and irrigation pump settings."
+    },
+    "/fields/{fieldId}/readings/{readingId}": {
+      "schema": { "$ref": "#/entities/SensorReading" },
+      "description": "Historical IoT and uploaded sensor telemetry records under each parent field."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PumpActivityLog" },
+      "description": "Owner-scoped pump and sensor activity timeline logs."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Owner-scoped Gemini chatbot messages synced across devices."
+    },
+    "/analyzedDocs/{docId}": {
+      "schema": { "$ref": "#/entities/AnalyzedDocument" },
+      "description": "Owner-scoped structured summaries of analyzed farm documents and files."
+    },
+    "/decisionLogs/{decisionId}": {
+      "schema": { "$ref": "#/entities/DecisionEvaluation" },
+      "description": "Owner-scoped calibrated triage and rubric scoring evaluations."
+    }
+  }
+}

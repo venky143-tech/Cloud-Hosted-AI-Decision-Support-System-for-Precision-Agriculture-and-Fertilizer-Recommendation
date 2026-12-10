@@ -1,0 +1,6 @@
+{
+  "name": "Smart Kisan — AgriSense Suite",
+  "description": "Precision agriculture platform unifying Smart Kisan login, real-time IoT soil telemetry, smart crop monitoring, yield predictions, irrigation decision support, AI crop advisory, and fertilizer recommendations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
